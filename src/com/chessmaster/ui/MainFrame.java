@@ -138,6 +138,16 @@ public final class MainFrame extends JFrame {
             soundBtn.setText(sound.isEnabled() ? "Sound: ON" : "Sound: OFF");
         });
 
+        JButton privacyBtn = Theme.makeSecondaryButton("Privacy & Info");
+        privacyBtn.addActionListener(e -> {
+            PrivacySettingsDialog dlg = new PrivacySettingsDialog(this, profile, stockfish, () -> {
+                applyBoardTheme(profile.boardTheme);
+                sound.setEnabled(profile.soundEnabled);
+                soundBtn.setText(sound.isEnabled() ? "Sound: ON" : "Sound: OFF");
+            });
+            dlg.setVisible(true);
+        });
+
         JLabel sfBadge = new JLabel(stockfish.isStockfishReady() ? "● Stockfish 19" : "● Fallback AI");
         sfBadge.setFont(Theme.FONT_SMALL_BOLD);
         sfBadge.setForeground(stockfish.isStockfishReady() ? Theme.ACCENT_GREEN : Theme.ACCENT_AMBER);
@@ -146,6 +156,7 @@ public final class MainFrame extends JFrame {
         right.add(themeLbl);
         right.add(themeCombo);
         right.add(soundBtn);
+        right.add(privacyBtn);
         right.add(sfBadge);
 
         nav.add(left, BorderLayout.WEST);
@@ -210,5 +221,9 @@ public final class MainFrame extends JFrame {
     private void playFromFen(String fen) {
         playPanel.startNewGame(fen);
         switchMode(CARD_PLAY);
+    }
+
+    public void showFirstRunPrivacyNoticeIfNeeded() {
+        PrivacySettingsDialog.showFirstRunConsentDialog(this, profile);
     }
 }

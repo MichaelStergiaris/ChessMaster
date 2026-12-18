@@ -17,6 +17,7 @@ public final class ChessMasterApp {
             Theme.applyGlobalLookAndFeel();
             MainFrame frame = new MainFrame();
             frame.setVisible(true);
+            frame.showFirstRunPrivacyNoticeIfNeeded();
         });
     }
 }

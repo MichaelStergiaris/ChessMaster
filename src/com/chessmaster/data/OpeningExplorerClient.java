@@ -1,10 +1,8 @@
 package com.chessmaster.data;
 
-import java.net.URI;
+import com.chessmaster.security.SecureHttpClient;
+
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
@@ -47,24 +45,14 @@ public final class OpeningExplorerClient {
         }
     }
 
-    private final HttpClient http = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(5))
-            .build();
-
     public ExplorerResult queryMasters(String fen) {
         try {
             String encoded = URLEncoder.encode(fen, StandardCharsets.UTF_8);
             String url = "https://explorer.lichess.ovh/masters?fen=" + encoded + "&moves=8";
-            HttpRequest req = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(Duration.ofSeconds(6))
-                    .header("Accept", "application/json")
-                    .header("User-Agent", "ChessMasterJava/1.0")
-                    .GET()
-                    .build();
-            HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
-            if (resp.statusCode() != 200) return null;
+            String body = SecureHttpClient.getJson(url, Duration.ofSeconds(6));
+            if (body == null) return null;
 
-            Map<String, Object> root = JsonParser.parseObject(resp.body());
+            Map<String, Object> root = JsonParser.parseObject(body);
             String opName = "";
             String eco = "";
             Map<String, Object> opObj = JsonParser.asObject(root.get("opening"));

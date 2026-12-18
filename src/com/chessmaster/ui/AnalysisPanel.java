@@ -2,6 +2,7 @@ package com.chessmaster.ui;
 
 import com.chessmaster.engine.StockfishEngine;
 import com.chessmaster.model.*;
+import com.chessmaster.security.InputValidator;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -195,7 +196,10 @@ public final class AnalysisPanel extends JPanel {
     }
 
     public void loadFen(String fen) {
-        BoardState st = BoardState.fromFen(fen);
+        if (!InputValidator.isSafeFen(fen)) {
+            throw new IllegalArgumentException("Invalid or unsafe FEN string.");
+        }
+        BoardState st = BoardState.fromFen(fen.trim());
         states.clear();
         moves.clear();
         sans.clear();

@@ -4,6 +4,7 @@ import com.chessmaster.model.BoardState;
 import com.chessmaster.model.Color;
 import com.chessmaster.model.Move;
 import com.chessmaster.model.Piece;
+import com.chessmaster.security.InputValidator;
 
 import java.io.*;
 import java.nio.file.*;
@@ -102,6 +103,7 @@ public final class StockfishEngine {
     private BufferedReader reader;
     private boolean uciAvailable = false;
     private String engineName = "Built-in Java Engine (Fallback)";
+    private Path resolvedBinaryPath;
     private final Object lock = new Object();
     private final Random rng = new Random();
 
@@ -123,6 +125,14 @@ public final class StockfishEngine {
         return engineName;
     }
 
+    public Path getBinaryPath() {
+        return resolvedBinaryPath;
+    }
+
+    public String getBinarySha256() {
+        return InputValidator.sha256Hex(resolvedBinaryPath);
+    }
+
     private Path resolveStockfishBinary() {
         List<Path> candidates = List.of(
             Paths.get("engine", "stockfish.exe"),
@@ -130,7 +140,13 @@ public final class StockfishEngine {
             Paths.get("stockfish.exe")
         );
         for (Path p : candidates) {
-            if (Files.isRegularFile(p)) return p.toAbsolutePath();
+            if (Files.isRegularFile(p) && Files.isReadable(p)) {
+                try {
+                    return p.toRealPath();
+                } catch (IOException e) {
+                    return p.toAbsolutePath().normalize();
+                }
+            }
         }
         return null;
     }
@@ -138,6 +154,7 @@ public final class StockfishEngine {
     private void startEngine() {
         synchronized (lock) {
             Path exe = resolveStockfishBinary();
+            resolvedBinaryPath = exe;
             if (exe == null) {
                 uciAvailable = false;
                 return;
@@ -189,6 +206,14 @@ public final class StockfishEngine {
      * Computes Stockfish's move at the requested Elo (400..3500) or full strength.
      */
     public String computeMove(BoardState state, int targetElo, boolean fullStrength) {
+        int defaultMoveTime = fullStrength ? 1200 : Math.max(200, Math.min(1000, (targetElo - 1000) / 2));
+        return computeMove(state, targetElo, fullStrength, defaultMoveTime);
+    }
+
+    /**
+     * Computes Stockfish's move with explicit internal search time (used by clock-aware Bot Personas).
+     */
+    public String computeMove(BoardState state, int targetElo, boolean fullStrength, int searchTimeMs) {
         List<Move> legal = state.generateLegalMoves();
         if (legal.isEmpty()) return null;
         if (legal.size() == 1) return legal.get(0).toUci();
@@ -199,13 +224,13 @@ public final class StockfishEngine {
             }
             try {
                 // For very low Elo (< 1320, below Stockfish's native UCI_Elo minimum of 1320),
-                // use MultiPV=4 at shallow depth and pick human-like imperfect moves based on Elo.
+                // use MultiPV at shallow depth and pick human-like imperfect moves calibrated per 100 Elo.
                 if (!fullStrength && targetElo < 1320) {
                     return computeBeginnerMove(state, targetElo, legal);
                 }
 
                 send("setoption name MultiPV value 1");
-                if (fullStrength || targetElo >= 3200) {
+                if (fullStrength || targetElo >= 3250) {
                     send("setoption name UCI_LimitStrength value false");
                     send("setoption name Skill Level value 20");
                 } else {
@@ -219,7 +244,7 @@ public final class StockfishEngine {
                 waitFor("readyok");
 
                 send("position fen " + state.toFen());
-                int moveTime = fullStrength ? 1200 : Math.max(200, Math.min(1000, (targetElo - 1000) / 2));
+                int moveTime = Math.max(80, Math.min(2000, searchTimeMs));
                 send("go movetime " + moveTime);
 
                 String best = null;
@@ -378,7 +403,8 @@ public final class StockfishEngine {
     }
 
     private void send(String cmd) throws IOException {
-        writer.write(cmd);
+        String safe = InputValidator.sanitizeUciLine(cmd);
+        writer.write(safe);
         writer.newLine();
         writer.flush();
     }

@@ -2,11 +2,8 @@ package com.chessmaster.data;
 
 import com.chessmaster.model.BoardState;
 import com.chessmaster.model.Move;
+import com.chessmaster.security.SecureHttpClient;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
@@ -56,11 +53,6 @@ public final class PuzzleService {
         LICHESS_DIFFICULTIES.put("Harder", "harder");
         LICHESS_DIFFICULTIES.put("Hardest", "hardest");
     }
-
-    private final HttpClient http = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(8))
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .build();
 
     private final List<Puzzle> curatedBank = buildCuratedMasterpieces();
     private int curatedIndex = 0;
@@ -149,16 +141,10 @@ public final class PuzzleService {
     }
 
     private Puzzle fetchLichessEndpoint(String url, String sourceLabel) {
+        String body = SecureHttpClient.getJson(url, Duration.ofSeconds(10));
+        if (body == null) return null;
         try {
-            HttpRequest req = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(Duration.ofSeconds(10))
-                    .header("Accept", "application/json")
-                    .header("User-Agent", "ChessMasterJava/1.0")
-                    .GET()
-                    .build();
-            HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
-            if (resp.statusCode() != 200) return null;
-            return parseLichessPuzzleJson(resp.body(), sourceLabel);
+            return parseLichessPuzzleJson(body, sourceLabel);
         } catch (Exception e) {
             return null;
         }
@@ -259,16 +245,10 @@ public final class PuzzleService {
     }
 
     private Puzzle fetchChessComRandom() {
+        String body = SecureHttpClient.getJson("https://api.chess.com/pub/puzzle/random", Duration.ofSeconds(10));
+        if (body == null) return null;
         try {
-            HttpRequest req = HttpRequest.newBuilder(URI.create("https://api.chess.com/pub/puzzle/random"))
-                    .timeout(Duration.ofSeconds(10))
-                    .header("Accept", "application/json")
-                    .header("User-Agent", "ChessMasterJava/1.0")
-                    .GET()
-                    .build();
-            HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
-            if (resp.statusCode() != 200) return null;
-            return parseChessComPuzzleJson(resp.body());
+            return parseChessComPuzzleJson(body);
         } catch (Exception e) {
             return null;
         }
